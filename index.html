@@ -743,7 +743,7 @@ dialog .buttons>button{text-align:center}
 <button type="button" id="pushEnable">Ενεργοποίηση ειδοποιήσεων</button>
 <button type="button" id="pushTest" hidden>Δοκιμή push</button>
 <button type="button" id="pushDisable" hidden>Απενεργοποίηση</button>
-</div><a id="pushStandalone" href="./?push=settings" target="_blank" rel="noopener noreferrer" hidden>Άνοιγμα στον browser για άδεια ειδοποιήσεων</a></section>
+</div><a id="pushStandalone" href="./?push=settings" target="_blank" rel="noopener noreferrer" hidden>Άνοιγμα στον browser για άδεια ειδοποιήσεων</a></section><div class="seemsfunny-credit" style="display:block;text-align:center;margin:14px 0 2px;padding:4px 0;color:inherit;opacity:.65;font-size:12px;line-height:1.4;letter-spacing:.025em">© <span data-credit-year>2026</span> <strong>seemsfunny</strong></div>
 </dialog>
 <dialog id="editDialog"><h2>Διόρθωση δρομολογίου</h2><form id="editForm">
 <p class="edit-service-day">Δρομολόγιο: <strong id="editRouteLabel"></strong> · <span id="editServiceDay"></span></p>
@@ -1302,4 +1302,4 @@ function appDialog(message,opt={}){
   try{d.showModal();(input||row.firstChild).focus()}catch{d.remove();resolve(opt.input?null:false)}
  });
 }
-</script></body></html>
+</script><script>document.querySelectorAll("[data-credit-year]").forEach(n=>n.textContent=String(Math.max(2026,new Date().getFullYear())));</script></body></html>
