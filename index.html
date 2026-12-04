@@ -694,7 +694,10 @@ dialog .buttons>button{text-align:center}
  .app-share-install-note:empty{display:none}
  .app-share-install-note a{color:inherit;text-decoration:underline}
  .app-share-install-note input{width:100%;box-sizing:border-box;font:12px system-ui,sans-serif;margin:4px 0}
- </style><script id="app-share-install-script">
+ 
+/* Center-first typography. Existing explicit left/right rules remain for readable tables, long instructions and icon-led rows. */
+body { text-align: center; }
+</style><script id="app-share-install-script">
  (function(){
  "use strict";
  const NAME="Δρομολόγια",URL_="https://seemsfunny21.github.io/douleia/",ANCHOR="#douleiaPush .push-actions";
