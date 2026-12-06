@@ -156,22 +156,27 @@ async function dispatch(cronToken:string){
   const {error:claimError}=await db.from("douleia_push_alerts").insert({
    service_date:route.service_date,route_code:route.route_code,kind:route.kind
   });
-  if(claimError){if(claimError.code==="23505")continue;throw claimError;}
-  claimed++;
+  const alreadyClaimed=claimError?.code==="23505";
+  if(claimError && !alreadyClaimed)throw claimError;
+  if(!alreadyClaimed)claimed++;
   const label=String(route.route_name).replace(/^Δρομολόγιο /,"");
-  const payload={title:route.kind==="departure"?"🚐 Καθυστέρηση αναχώρησης":"🚐 Καθυστέρηση άφιξης",
-   body:route.kind==="departure"?"Το δρομολόγιο "+label+" δεν αναχώρησε ακόμη.":"Το δρομολόγιο "+label+" δεν έχει φτάσει ακόμη.",
-   tag:"douleia-"+route.service_date+"-"+route.route_code+"-"+route.kind,
-   url:"https://seemsfunny21.github.io/douleia/"};
-  for(let i=0;i<devices.length;i+=8){
-   await Promise.all(devices.slice(i,i+8).map(async(device:Device)=>{
-    try{await send(device,payload);delivered++;}
-    catch(e){failed++;console.error("Douleia push failure",status(e),String(e).slice(0,260));
-     if(status(e)===404||status(e)===410)
-      await db.from("douleia_push_subscriptions").update({enabled:false}).eq("device_id",device.device_id);
-    }
-   }));
+  if(!alreadyClaimed){
+   const payload={title:route.kind==="departure"?"🚐 Καθυστέρηση αναχώρησης":"🚐 Καθυστέρηση άφιξης",
+    body:route.kind==="departure"?"Το δρομολόγιο "+label+" δεν αναχώρησε ακόμη.":"Το δρομολόγιο "+label+" δεν έχει φτάσει ακόμη.",
+    tag:"douleia-"+route.service_date+"-"+route.route_code+"-"+route.kind,
+    url:"https://seemsfunny21.github.io/douleia/"};
+   for(let i=0;i<devices.length;i+=8){
+    await Promise.all(devices.slice(i,i+8).map(async(device:Device)=>{
+     try{await send(device,payload);delivered++;}
+     catch(e){failed++;console.error("Douleia push failure",status(e),String(e).slice(0,260));
+      if(status(e)===404||status(e)===410)
+       await db.from("douleia_push_subscriptions").update({enabled:false}).eq("device_id",device.device_id);
+     }
+    }));
+   }
   }
+  // Native delivery is retried on subsequent cron runs. Per-device FCM claims
+  // suppress duplicates for successful devices while failed tokens are retried.
   try{
    const native=await sendNativeFcm(cronToken,{action:"sendDromologia",
     deliveryKey:"alert-"+String(route.service_date)+"-"+deliveryKeyPart(String(route.route_code))+"-"+String(route.kind),
