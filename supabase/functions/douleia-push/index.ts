@@ -149,7 +149,6 @@ async function dispatch(cronToken:string){
  const {data:due,error:dueError}=await db.rpc("douleia_push_due");
  if(dueError)throw dueError;
  if(!due?.length)return reply({ok:true,due:0,claimed:0,delivered:0,failed:0,...activity});
- if(!devices?.length)return reply({ok:true,due:due.length,claimed:0,devices:0,...activity});
  let claimed=0,delivered=0,failed=0;
  for(const route of due){
   const {error:claimError}=await db.from("douleia_push_alerts").insert({
