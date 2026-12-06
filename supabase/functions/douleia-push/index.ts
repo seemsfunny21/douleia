@@ -73,6 +73,7 @@ async function send(device:Device,payload:Record<string,unknown>){
  await s.subscribe({endpoint:device.endpoint,keys:device.subscription.keys})
   .pushTextMessage(JSON.stringify(payload),{ttl:3600,urgency:webpush.Urgency.High});
 }
+function deliveryKeyPart(value:string){return Array.from(new TextEncoder().encode(value)).map(x=>x.toString(16).padStart(2,"0")).join("");}
 async function sendNativeFcm(cronToken:string,payload:Record<string,unknown>){
  const response=await fetch("https://zrbmsziipzabnniqcpav.supabase.co/functions/v1/voltes-fcm",{
   method:"POST",headers:{"Content-Type":"application/json","x-douleia-cron-secret":cronToken},
@@ -172,7 +173,7 @@ async function dispatch(cronToken:string){
   }
   try{
    const native=await sendNativeFcm(cronToken,{action:"sendDromologia",
-    deliveryKey:"alert-"+String(route.service_date)+"-"+String(route.route_code)+"-"+String(route.kind),
+    deliveryKey:"alert-"+String(route.service_date)+"-"+deliveryKeyPart(String(route.route_code))+"-"+String(route.kind),
     title:route.kind==="departure"?"🚐 Καθυστέρηση αναχώρησης":"🚐 Καθυστέρηση άφιξης",
     body:route.kind==="departure"?"Το δρομολόγιο "+label+" δεν αναχώρησε ακόμη.":"Το δρομολόγιο "+label+" δεν έχει φτάσει ακόμη."});
    delivered+=Number(native.sent||0);
