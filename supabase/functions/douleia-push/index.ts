@@ -73,15 +73,23 @@ async function send(device:Device,payload:Record<string,unknown>){
  await s.subscribe({endpoint:device.endpoint,keys:device.subscription.keys})
   .pushTextMessage(JSON.stringify(payload),{ttl:3600,urgency:webpush.Urgency.High});
 }
+async function sendNativeFcm(cronToken:string,payload:Record<string,unknown>){
+ const response=await fetch("https://zrbmsziipzabnniqcpav.supabase.co/functions/v1/voltes-fcm",{
+  method:"POST",headers:{"Content-Type":"application/json","x-douleia-cron-secret":cronToken},
+  body:JSON.stringify(payload),signal:AbortSignal.timeout(10000)
+ });
+ const result=await response.json().catch(()=>({}));
+ if(!response.ok||result.ok!==true)throw new Error("Native FCM dispatch failed ("+response.status+"): "+String(result.error||"unknown"));
+ return result;
+}
 function status(error:unknown){const e=error as {response?:{status?:number},status?:number};return Number(e?.response?.status||e?.status||0);}
-async function dispatchActivity(devices:Device[]){
+async function dispatchActivity(devices:Device[],cronToken:string){
  // Individual departure/arrival events are queued by a DB trigger.
  // Claim atomically, retry temporary delivery failures, and never notify
  // for a mere correction of an already completed record.
  const {data:events,error}=await db.rpc("douleia_push_claim_activity",{p_limit:20});
  if(error)throw error;
  if(!events?.length)return {events:0,eventDelivered:0,eventFailed:0};
- if(!devices.length)return {events:events.length,eventDelivered:0,eventFailed:0};
  const driverIds=[...new Set(events.map((e:any)=>String(e.driver_id)))];
  const routeCodes=[...new Set(events.map((e:any)=>String(e.route_code)))];
  const [{data:drivers,error:driversError},{data:routes,error:routesError}]=await Promise.all([
@@ -117,6 +125,12 @@ async function dispatchActivity(devices:Device[]){
        }
      }));
    }
+   try{
+     const native=await sendNativeFcm(cronToken,{action:"sendDromologia",deliveryKey:"event-"+String(event.id),
+       title:started?"🚐 Αναχώρηση οδηγού":"✅ Άφιξη οδηγού",
+       body:driver+(started?" αναχώρησε για το δρομολόγιο ":" επέστρεψε από το δρομολόγιο ")+route+" · "+time});
+     delivered+=Number(native.sent||0);
+   }catch(e){failed++;eventFailed++;console.error("Douleia native FCM failed",String(e).slice(0,250));}
    // Keep transiently failed events available for a retry. Stable notification
    // tag prevents visible duplicates on browsers that received the first send.
    if(!eventFailed){
@@ -127,11 +141,11 @@ async function dispatchActivity(devices:Device[]){
  }
  return {events:events.length,eventDelivered:delivered,eventFailed:failed};
 }
-async function dispatch(){
+async function dispatch(cronToken:string){
  const {data:devices,error:deviceError}=await db.from("douleia_push_subscriptions")
    .select("*").eq("enabled",true).limit(150);
  if(deviceError)throw deviceError;
- const activity=await dispatchActivity(devices||[]);
+ const activity=await dispatchActivity(devices||[],cronToken);
  const {data:due,error:dueError}=await db.rpc("douleia_push_due");
  if(dueError)throw dueError;
  if(!due?.length)return reply({ok:true,due:0,claimed:0,delivered:0,failed:0,...activity});
@@ -157,6 +171,13 @@ async function dispatch(){
     }
    }));
   }
+  try{
+   const native=await sendNativeFcm(cronToken,{action:"sendDromologia",
+    deliveryKey:"alert-"+String(route.service_date)+"-"+String(route.route_code)+"-"+String(route.kind),
+    title:route.kind==="departure"?"🚐 Καθυστέρηση αναχώρησης":"🚐 Καθυστέρηση άφιξης",
+    body:route.kind==="departure"?"Το δρομολόγιο "+label+" δεν αναχώρησε ακόμη.":"Το δρομολόγιο "+label+" δεν έχει φτάσει ακόμη."});
+   delivered+=Number(native.sent||0);
+  }catch(e){failed++;console.error("Douleia native alert FCM failed",String(e).slice(0,250));}
  }
  return reply({ok:true,due:due.length,claimed,devices:devices.length,delivered,failed,...activity});
 }
@@ -178,7 +199,7 @@ Deno.serve(async(req:Request)=>{
   if(data.action==="dispatch"){
    const cron=await secret("cron");
    if(!cron?.token || req.headers.get("X-Douleia-Cron-Secret")!==cron.token)return error("Forbidden",403);
-   return dispatch();
+   return dispatch(cron.token);
   }
   if(!credentials(data.deviceId,data.token))return error("Invalid device credentials",400);
   if(data.action==="register"){
