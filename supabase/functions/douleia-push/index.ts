@@ -131,6 +131,7 @@ async function dispatchActivity(devices:Device[],cronToken:string){
        title:started?"🚐 Αναχώρηση οδηγού":"✅ Άφιξη οδηγού",
        body:driver+(started?" αναχώρησε για το δρομολόγιο ":" επέστρεψε από το δρομολόγιο ")+route+" · "+time});
      delivered+=Number(native.sent||0);
+     const nativeFailed=Number(native.failed||0); failed+=nativeFailed; eventFailed+=nativeFailed;
    }catch(e){failed++;eventFailed++;console.error("Douleia native FCM failed",String(e).slice(0,250));}
    // Keep transiently failed events available for a retry. Stable notification
    // tag prevents visible duplicates on browsers that received the first send.
@@ -177,6 +178,7 @@ async function dispatch(cronToken:string){
     title:route.kind==="departure"?"🚐 Καθυστέρηση αναχώρησης":"🚐 Καθυστέρηση άφιξης",
     body:route.kind==="departure"?"Το δρομολόγιο "+label+" δεν αναχώρησε ακόμη.":"Το δρομολόγιο "+label+" δεν έχει φτάσει ακόμη."});
    delivered+=Number(native.sent||0);
+   failed+=Number(native.failed||0);
   }catch(e){failed++;console.error("Douleia native alert FCM failed",String(e).slice(0,250));}
  }
  return reply({ok:true,due:due.length,claimed,devices:devices.length,delivered,failed,...activity});
