@@ -7,7 +7,7 @@ if(!URL_BASE || !SERVICE_KEY) throw new Error("Missing Supabase service configur
 const db=createClient(URL_BASE,SERVICE_KEY,{auth:{persistSession:false,autoRefreshToken:false}});
 const ORIGIN="https://seemsfunny21.github.io";
 const HEADERS={"Access-Control-Allow-Origin":ORIGIN,"Access-Control-Allow-Methods":"GET, POST, OPTIONS",
- "Access-Control-Allow-Headers":"content-type","Cache-Control":"no-store","Vary":"Origin"};
+ "Access-Control-Allow-Headers":"content-type,x-douleia-cron-secret","Cache-Control":"no-store","Vary":"Origin"};
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const BASE64=/^[A-Za-z0-9_-]+$/;
 const reply=(obj:unknown,status=200)=>new Response(JSON.stringify(obj),{status,headers:{...HEADERS,"Content-Type":"application/json; charset=utf-8"}});
@@ -170,6 +170,11 @@ Deno.serve(async(req:Request)=>{
   const raw=await req.text();if(raw.length>12000)return error("Request too large",413);
   let data:any;try{data=JSON.parse(raw);}catch{return error("Invalid JSON");}
   if(!data||typeof data!=="object")return error("Invalid request");
+  if(data.action==="verifyNativeDispatch"){
+   const cron=await secret("cron");
+   if(!cron?.token || req.headers.get("X-Douleia-Cron-Secret")!==cron.token)return error("Forbidden",403);
+   return reply({ok:true});
+  }
   if(data.action==="dispatch"){
    const cron=await secret("cron");
    if(!cron?.token || req.headers.get("X-Douleia-Cron-Secret")!==cron.token)return error("Forbidden",403);
